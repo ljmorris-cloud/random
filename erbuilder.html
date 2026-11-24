@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ER diagram builder</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#1b2430;--mut:#5d6877;--line:#cdd5df;--acc:#1f5f8b;--acct:#fff;--bad:#b3261e;--ok:#1d7a46;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--panel:#1b222b;--ink:#e6ebf2;--mut:#9aa6b6;--line:#34404e;--acc:#6db3e3;--acct:#0d1620;--bad:#ff8a80;--ok:#6fd29a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--panel:#1b222b;--ink:#e6ebf2;--mut:#9aa6b6;--line:#34404e;--acc:#6db3e3;--acct:#0d1620;--bad:#ff8a80;--ok:#6fd29a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 20px 6px}
+h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:var(--mut);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:16px;padding:12px 20px 28px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}}
+aside{display:flex;flex-direction:column;gap:14px;min-width:0}
+section,#cv{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{margin:0 0 10px;font-size:16px}
+#msg{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;font-weight:600;padding:0 2px;min-height:0}
+#msg:empty{display:none}#msg.bad{color:var(--bad)}#msg.ok{color:var(--ok)}
+input,select,button{font:inherit;color:inherit}
+input[type=text],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+button{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer}
+button.p{background:var(--acc);color:var(--acct);border-color:var(--acc);font-weight:600}
+button.x{padding:2px 8px;color:var(--mut);border-color:transparent;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.add{display:flex;gap:8px;margin-top:8px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.row{display:flex;align-items:center;gap:8px;padding:3px 0}.row span{flex:1}
+.row i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--mut)}
+.mut{color:var(--mut);margin:4px 0}
+.stack{display:grid;gap:8px;margin-bottom:10px}
+.stack label{font-size:13px;color:var(--mut)}
+ul{margin:0;padding-left:18px}li{margin:3px 0}.rl{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--line)}
+.bar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#dg{background:var(--canvas,#fff);border:1px solid var(--line);border-radius:8px;overflow:auto;padding:8px;min-height:240px;touch-action:none}
+#dg svg{filter:var(--glow,none);display:block;margin:0 auto;max-width:100%;height:auto}
+.empty{color:var(--mut);padding:70px 20px;text-align:center}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.th{font-size:14px;color:var(--mut)}.th select{width:auto;margin-left:6px}
+:root[data-skin="rainbow"] .card input[type=text]{background:#f5f6fa}
+:root[data-skin="rainbow"] .card button:not(.x){background:#fff}
+:root[data-skin="dark"]{--bg:#12161c;--panel:#1b222b;--ink:#e6ebf2;--mut:#9aa6b6;--line:#34404e;--acc:#6db3e3;--acct:#0d1620;--bad:#ff8a80;--ok:#6fd29a;--canvas:#15191f;color-scheme:dark}
+:root[data-skin="rainbow"]{--bg:#cfd3da;--panel:#e4e7ec;--ink:#1b2430;--mut:#46515f;--line:#aab2be;--acc:#1f5f8b;--acct:#fff;--bad:#b3261e;--ok:#1d7a46;--canvas:#fff;color-scheme:light}
+:root[data-skin="neon"]{--bg:#07070f;--panel:#0e0e1a;--ink:#e8fff9;--mut:#8fb8b0;--line:#1f3a40;--acc:#00ffd5;--acct:#00110e;--bad:#ff5c8a;--ok:#00ffd5;--canvas:#05050c;--glow:drop-shadow(0 0 2px #00ffd5) drop-shadow(0 0 7px #00ffd566);color-scheme:dark}
+:root[data-skin="synth"]{--bg:#1a0b2e;--panel:#26104a;--ink:#ffe9fb;--mut:#c9a4e6;--line:#4a2a7a;--acc:#ff3cac;--acct:#1a0b2e;--bad:#ff8a80;--ok:#5cf2ff;--canvas:#150826;--glow:drop-shadow(0 0 2px #ff3cac) drop-shadow(0 0 8px #ff3cac66);color-scheme:dark}
+:root[data-skin="matrix"]{--bg:#000;--panel:#04110a;--ink:#b6ffcf;--mut:#6fbf8a;--line:#0f3a20;--acc:#2cff7a;--acct:#001a0a;--bad:#ff6b6b;--ok:#2cff7a;--canvas:#000;--glow:drop-shadow(0 0 3px #2cff7a99);color-scheme:dark}
+:root[data-skin="blueprint"]{--bg:#0b2a4a;--panel:#0f355d;--ink:#e8f3ff;--mut:#9fc3e6;--line:#2a5d94;--acc:#7fd0ff;--acct:#06223d;--bad:#ffb4a8;--ok:#8ff0b8;--canvas:#0c3a66;color-scheme:dark}
+:root[data-skin="bubble"]{--bg:#fff1f6;--panel:#fff;--ink:#3a1c2e;--mut:#8a5a78;--line:#f2c6da;--acc:#e0368a;--acct:#fff;--bad:#c0152f;--ok:#157a4a;--canvas:#fffaf0;color-scheme:light}
+</style></head>
+<body>
+<header><div class="hrow"><h1>ER diagram builder</h1><label class="th">Theme<select id="thsel"><option value="grey">Grey (SCSA style)</option><option value="dark">Dark</option><option value="neon">Neon glow</option><option value="synth">Synthwave</option><option value="matrix">Matrix</option><option value="blueprint">Blueprint</option><option value="bubble">Bubblegum</option><option value="rainbow">Colors</option></select></label></div><p id="thn" hidden>Fun themes are just for building. Switch back to Grey for the SCSA style before you hand in your diagram.</p>
+<p>Add your entities and attributes, tick the primary keys, then link the entities with relationships. The diagram redraws in the SCSA style as you go.</p></header>
+<main>
+<aside>
+<div id="msg" role="status"></div>
+<section><h2>1. Entities and attributes</h2>
+<div class="add"><input type="text" id="en" placeholder="Entity name, for example Student" data-enter="addent" aria-label="Entity name"><button class="p" data-act="addent">Add entity</button></div>
+<div id="ents"></div></section>
+<section><h2>2. Relationships</h2><div id="rf"></div><div id="rl"></div></section>
+<section><h2>Checks</h2><div id="ck"></div></section>
+</aside>
+<div id="cv"><div class="bar"><button data-act="reset">Reset layout</button><button data-act="clear" id="ca">Clear all</button></div>
+<div id="dg"></div><p class="mut">Drag any table to move it. A many-to-many relationship is turned into a junction table with a composite primary key.</p></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let S={ents:[],rels:[],n:1},F={a:0,b:0,t:"1M"},MN=null,focus=null,frozen=null,armed=false,drag=null;
+try{const t=localStorage.getItem("scsa-er");if(t)S=JSON.parse(t)}catch(e){}
+const save=()=>{try{localStorage.setItem("scsa-er",JSON.stringify(S))}catch(e){}};
+const E=id=>S.ents.find(e=>e.id==id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const say=(t,ok)=>{const m=$("#msg");m.className=ok?"ok":"bad";m.textContent=t||""};
+const has=(arr,n)=>arr.some(x=>x.name.toLowerCase()==n.toLowerCase());
+const ctx=document.createElement("canvas").getContext("2d");
+const tw=(t,f)=>{ctx.font=f;return ctx.measureText(t).width};
+const HH=30,RH=26;
+
+function mkFk(p,c,rid){p.attrs.filter(a=>a.pk).forEach(a=>{let n=a.name;if(has(c.attrs,n))n=p.name+a.name;c.attrs.push({id:S.n++,name:n,pk:false,fk:true,rel:rid})})}
+function dropRel(rid){S.rels=S.rels.filter(r=>r.id!=rid);S.ents.forEach(e=>e.attrs=e.attrs.filter(a=>a.rel!=rid))}
+function mnItems(A,B){const names=[],out=[];[A,B].forEach(en=>en.attrs.filter(a=>a.pk).forEach(a=>{let n=a.name;if(names.includes(n))n=en.name+a.name;names.push(n);out.push({n,ent:en.id,from:en.name})}));return out}
+
+function act(k,el){const id=+el.dataset.id;if(k!="clear")armed=false;
+if(k=="addent"){const i=$("#en"),n=i.value.trim();if(!n)return say("Type an entity name first.");if(has(S.ents,n))return say("You already have an entity called "+n+".");S.ents.push({id:S.n++,name:n,attrs:[]});i.value="";say("");focus="en"}
+else if(k=="delent"){S.rels.filter(r=>r.a==id||r.b==id).forEach(r=>dropRel(r.id));S.ents=S.ents.filter(e=>e.id!=id);MN=null;say("")}
+else if(k=="addattr"){const i=$("#a"+id),n=i.value.trim(),e=E(id);if(!n)return say("Type an attribute name first.");if(has(e.attrs,n))return say(e.name+" already has an attribute called "+n+".");e.attrs.push({id:S.n++,name:n,pk:false,fk:false});say("");focus="a"+id}
+else if(k=="delattr"){const e=E(id);e.attrs=e.attrs.filter(a=>a.id!=+el.dataset.a)}
+else if(k=="addrel"){const A=E(F.a),B=E(F.b);if(A==B)return say("Pick two different entities.");
+ if(!A.attrs.some(a=>a.pk))return say(A.name+" needs a primary key before you can link it.");
+ if(F.t!="1M"&&!B.attrs.some(a=>a.pk)&&F.t=="MN")return say(B.name+" needs a primary key before you can link it.");
+ if(F.t=="MN"){MN={a:A.id,b:B.id,name:"",k:[]};say("Many-to-many needs a junction table. Name it and choose its composite key.",true)}
+ else{const rid=S.n++;mkFk(A,B,rid);S.rels.push({id:rid,a:A.id,b:B.id,t:F.t});say("Relationship added. "+B.name+" now holds the foreign key.",true)}}
+else if(k=="mncancel"){MN=null;say("")}
+else if(k=="mncreate"){const A=E(MN.a),B=E(MN.b),it=mnItems(A,B),n=MN.name.trim();
+ if(!n)return say("Give the junction table a name.");if(has(S.ents,n))return say("An entity called "+n+" already exists.");
+ if(it.some((x,i)=>!MN.k[i]))return say("The composite primary key must include the foreign key from both tables. Tick every attribute.");
+ const J={id:S.n++,name:n,junction:true,attrs:[]},r1=S.n++,r2=S.n++;
+ it.forEach(x=>J.attrs.push({id:S.n++,name:x.n,pk:true,fk:true,rel:x.ent==A.id?r1:r2}));
+ S.ents.push(J);S.rels.push({id:r1,a:A.id,b:J.id,t:"1M"},{id:r2,a:B.id,b:J.id,t:"1M"});MN=null;say(n+" created. Add any extra attributes it needs.",true)}
+else if(k=="delrel"){dropRel(id);say("")}
+else if(k=="reset"){S.ents.forEach(e=>e.dx=e.dy=0)}
+else if(k=="clear"){if(!armed){armed=true;return render()}S={ents:[],rels:[],n:1};MN=null;armed=false;say("")}
+render()}
+
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b)act(b.dataset.act,b)});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.dataset.enter)act(e.target.dataset.enter,e.target)});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.chk=="pk"){E(+d.e).attrs.find(a=>a.id==+d.a).pk=t.checked;render()}
+ else if(d.f){F[d.f]=d.f=="t"?t.value:+t.value;render()}
+ else if(d.mk!==undefined){MN.k[+d.mk]=t.checked;render()}});
+document.addEventListener("input",e=>{if(e.target.id=="jn")MN.name=e.target.value});
+
+function render(){
+ $("#ents").innerHTML=S.ents.length?S.ents.map(e=>`<div class="card" style="${cs(e)}"><div class="hd"><b>${esc(e.name)}${e.junction?" (junction)":""}</b><button class="x" data-act="delent" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">Remove</button></div>`+
+  e.attrs.map(a=>`<div class="row"><input type="checkbox" data-chk="pk" data-e="${e.id}" data-a="${a.id}" ${a.pk?"checked":""} aria-label="${esc(a.name)} is part of the primary key"><span>${esc(a.name)}</span>${a.pk?"<i>PK</i>":""}${a.fk?"<i>FK</i>":""}${a.fk?"":`<button class="x" data-act="delattr" data-id="${e.id}" data-a="${a.id}" aria-label="Remove ${esc(a.name)}">×</button>`}</div>`).join("")+
+  `<p class="mut">${e.attrs.length?"Tick the box to make an attribute part of the primary key.":"No attributes yet."}</p><div class="add"><input type="text" id="a${e.id}" placeholder="New attribute" data-enter="addattr" data-id="${e.id}" aria-label="New attribute for ${esc(e.name)}"><button data-act="addattr" data-id="${e.id}">Add</button></div></div>`).join(""):`<p class="mut">No entities yet. Type a name above and press Enter.</p>`;
+ relForm();
+ $("#rl").innerHTML=S.rels.map(r=>`<div class="rl"><span>One ${esc(E(r.a).name)} to ${r.t=="1M"?"many":"one"} ${esc(E(r.b).name)}</span><button class="x" data-act="delrel" data-id="${r.id}">Remove</button></div>`).join("");
+ const w=[];S.ents.forEach(e=>{if(!e.attrs.length)w.push(e.name+" has no attributes.");else if(!e.attrs.some(a=>a.pk))w.push(e.name+" has no primary key. Tick one or more attributes.")});
+ S.rels.forEach(r=>{const A=E(r.a),B=E(r.b);if(A.junction||B.junction)return;S.ents.filter(j=>j.junction).forEach(j=>{const p=S.rels.filter(q=>q.b==j.id).map(q=>q.a);if(p.includes(r.a)&&p.includes(r.b))w.push(A.name+" and "+B.name+" are linked directly and through "+j.name+". Remove the direct relationship, or the junction table, so there is only one link.")})});
+ $("#ck").innerHTML=!S.ents.length?`<p class="mut">Nothing to check yet.</p>`:w.length?"<ul>"+w.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>":`<p class="mut">No problems found. Every entity has a primary key.</p>`;
+ $("#ca").textContent=armed?"Click again to clear everything":"Clear all";
+ diagram();save();
+ if(focus){const f=$("#"+focus);if(f)f.focus();focus=null}}
+
+function relForm(){const R=$("#rf");
+ if(S.ents.length<2){R.innerHTML=`<p class="mut">Add at least two entities to create a relationship.</p>`;return}
+ if(MN){const A=E(MN.a),B=E(MN.b),it=mnItems(A,B);
+  R.innerHTML=`<div class="stack"><b>${esc(A.name)} and ${esc(B.name)}: junction table</b><p class="mut">Many-to-many can’t be drawn directly. Create a junction table that holds a foreign key from each side, then choose which attributes form its composite primary key.</p><label for="jn">Junction table name</label><input type="text" id="jn" value="${esc(MN.name)}" placeholder="for example Enrolment">`+
+  it.map((x,i)=>`<label class="row"><input type="checkbox" data-mk="${i}" ${MN.k[i]?"checked":""}><span>${esc(x.n)} (from ${esc(x.from)})</span></label>`).join("")+
+  `<div class="add"><button class="p" data-act="mncreate">Create junction table</button><button data-act="mncancel">Cancel</button></div></div>`;return}
+ if(!E(F.a))F.a=S.ents[0].id;if(!E(F.b)||F.b==F.a)F.b=S.ents.find(e=>e.id!=F.a).id;
+ const o=v=>S.ents.map(e=>`<option value="${e.id}" ${e.id==v?"selected":""}>${esc(e.name)}</option>`).join(""),A=esc(E(F.a).name),B=esc(E(F.b).name),s=(v,t)=>`<option value="${v}" ${F.t==v?"selected":""}>${t}</option>`;
+ R.innerHTML=`<div class="stack"><label>First entity<select data-f="a">${o(F.a)}</select></label><label>Cardinality<select data-f="t">${s("1M","One "+A+" to many "+B)}${s("11","One "+A+" to one "+B)}${s("MN","Many "+A+" to many "+B)}</select></label><label>Second entity<select data-f="b">${o(F.b)}</select></label><button class="p" data-act="addrel">Add relationship</button></div>`}
+
+function box(e){const rows=[...e.attrs.filter(a=>a.pk),...e.attrs.filter(a=>!a.pk)],f="13px Arial",lab=a=>a.pk&&a.fk?"PK,FK":a.pk?"PK":a.fk?"FK":"";
+ const c1=Math.max(30,...rows.map(a=>tw(lab(a),f)+16)),c2=Math.max(60,...rows.map(a=>tw(a.name,f)+24));
+ return{e,rows,lab,c1,np:e.attrs.filter(a=>a.pk).length,w:Math.ceil(Math.max(c1+c2,tw(e.name,"bold 14px Arial")+30,110)),h:HH+Math.max(1,rows.length)*RH}}
+
+function layout(){const ents=S.ents,n=ents.length,L={},deg={},adj={};
+ ents.forEach(e=>{L[e.id]=box(e);deg[e.id]=0;adj[e.id]=[]});
+ S.rels.forEach(r=>{deg[r.a]++;deg[r.b]++;adj[r.a].push(r.b);adj[r.b].push(r.a)});
+ const seen=new Set(),order=[];
+ [...ents].sort((a,b)=>deg[b.id]-deg[a.id]).forEach(s=>{if(seen.has(s.id))return;seen.add(s.id);const q=[s.id];while(q.length){const x=q.shift();order.push(x);adj[x].sort((p,r)=>deg[r]-deg[p]).forEach(y=>{if(!seen.has(y)){seen.add(y);q.push(y)}})}});
+ let s=Math.ceil(Math.sqrt(n));if(s%2==0)s++;if(n>1&&s<3)s=3;const m=(s-1)/2,pref=[[0,-1],[0,1],[1,0],[-1,0]],cells=[];
+ for(let r=0;r<s;r++)for(let c=0;c<s;c++){const dr=r-m,dc=c-m,i=pref.findIndex(p=>p[0]==dr&&p[1]==dc);cells.push({r,c,k:(Math.abs(dr)+Math.abs(dc))*10+(i>=0?i:4+(dr>0?0:2)+(dc<0?0:1))})}
+ cells.sort((a,b)=>a.k-b.k);const cw={},rh={};
+ order.forEach((id,i)=>{const c=cells[i],b=L[id];b.cell=c;cw[c.c]=Math.max(cw[c.c]||0,b.w);rh[c.r]=Math.max(rh[c.r]||0,b.h)});
+ const cx={},ry={};let x=0,y=0;Object.keys(cw).sort((a,b)=>a-b).forEach(c=>{cx[c]=x;x+=cw[c]+110});Object.keys(rh).sort((a,b)=>a-b).forEach(r=>{ry[r]=y;y+=rh[r]+70});
+ order.forEach(id=>{const b=L[id],c=b.cell;b.x=cx[c.c]+(cw[c.c]-b.w)/2+(b.e.dx||0);b.y=ry[c.r]+(rh[c.r]-b.h)/2+(b.e.dy||0)});return L}
+
+function edge(a,b,many){const ax=a.x+a.w/2,ay=a.y+a.h/2,bx=b.x+b.w/2,by=b.y+b.h/2,hz=Math.abs(bx-ax)/(a.w+b.w)>Math.abs(by-ay)/(a.h+b.h);let d,P,n;
+ if(hz){const s=bx>ax?1:-1,x1=s>0?a.x+a.w:a.x,x2=s>0?b.x:b.x+b.w,m=(x1+x2)/2;d=`M${x1} ${ay}H${m}V${by}H${x2}`;P=[x2,by];n=[-s,0]}
+ else{const s=by>ay?1:-1,y1=s>0?a.y+a.h:a.y,y2=s>0?b.y:b.y+b.h,m=(y1+y2)/2;d=`M${ax} ${y1}V${m}H${bx}V${y2}`;P=[bx,y2];n=[0,-s]}
+ let o=`<path d="${d}" fill="none" stroke="#222" stroke-width="1.5"/>`;
+ if(many){const[px,py]=P,[nx,ny]=n,qx=-ny,qy=nx,ex=px+nx*16,ey=py+ny*16;o+=`<path d="M${ex} ${ey}L${px+qx*9} ${py+qy*9}M${ex} ${ey}L${px-qx*9} ${py-qy*9}" fill="none" stroke="#222" stroke-width="1.5"/>`}return o}
+
+function layout2(){const ents=S.ents,L={},lay={};
+ const conn=new Set();S.rels.forEach(r=>{conn.add(r.a);conn.add(r.b)});const iso=ents.filter(e=>!conn.has(e.id)),core=ents.filter(e=>conn.has(e.id));
+ ents.forEach(e=>{L[e.id]=box(e);lay[e.id]=0});
+ for(let i=0;i<ents.length;i++)S.rels.forEach(r=>{if(lay[r.b]<lay[r.a]+1&&lay[r.a]+1<ents.length)lay[r.b]=lay[r.a]+1});
+ const nl=Math.max(0,...Object.values(lay))+1,layers=Array.from({length:nl},()=>[]);
+ core.forEach(e=>layers[lay[e.id]].push(e.id));
+ const nb=id=>S.rels.filter(r=>r.a==id||r.b==id).map(r=>r.a==id?r.b:r.a);
+ const pack=()=>layers.forEach(ids=>{let t=ids.reduce((s,i)=>s+L[i].w,0)+70*(ids.length-1),x=-t/2;ids.forEach(i=>{L[i].x=x;x+=L[i].w+70})});
+ pack();const cen=i=>L[i].x+L[i].w/2;
+ for(let p=0;p<4;p++){const ks=[...layers.keys()];if(p%2)ks.reverse();
+  ks.forEach(k=>{const ref=p%2?k+1:k-1;layers[k]=layers[k].map(i=>{const ns=nb(i).filter(j=>lay[j]==ref);return[i,ns.length?ns.reduce((s,j)=>s+cen(j),0)/ns.length:cen(i)]}).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);pack()})}
+ for(let k=1;k<layers.length;k++){let r=-1e9;layers[k].map(i=>{const ps=nb(i).filter(j=>lay[j]==k-1);return[i,ps.length?ps.reduce((s,j)=>s+cen(j),0)/ps.length:cen(i)]}).forEach(([i,c])=>{L[i].x=Math.max(c-L[i].w/2,r+70);r=L[i].x+L[i].w})}
+ let y=0;layers.forEach(ids=>{let mh=0;ids.forEach(i=>{L[i].y=y;mh=Math.max(mh,L[i].h)});y+=mh+110});
+ let ix=core.length?Math.max(...core.map(e=>L[e.id].x+L[e.id].w))+70:-iso.reduce((s,e)=>s+L[e.id].w+70,-70)/2,iy=0;
+ iso.forEach(e=>{const b=L[e.id];b.x=ix;b.y=iy;if(core.length)iy+=b.h+30;else ix+=b.w+70});
+ ents.forEach(e=>{L[e.id].x+=e.dx||0;L[e.id].y+=e.dy||0;L[e.id].lay=lay[e.id]});return L}
+
+function routes(L){let o="";const v=[],h=[],outs={},ins={},cx=b=>b.x+b.w/2;
+ S.rels.forEach(r=>{const a=L[r.a],b=L[r.b];if(!a||!b)return;(b.y>=a.y+a.h+40?v:h).push([r,a,b])});
+ h.forEach(([r,a,b])=>o+=edge(a,b,r.t=="1M"));
+ v.forEach(t=>{(outs[t[0].a]=outs[t[0].a]||[]).push(t);(ins[t[0].b]=ins[t[0].b]||[]).push(t)});
+ Object.values(outs).forEach(ts=>{ts.sort((p,q)=>cx(p[2])-cx(q[2]));ts.forEach((t,i)=>t.ax=t[1].x+t[1].w*(i+1)/(ts.length+1))});
+ Object.values(ins).forEach(ts=>{ts.sort((p,q)=>cx(p[1])-cx(q[1]));ts.forEach((t,i)=>t.bx=t[2].x+t[2].w*(i+1)/(ts.length+1))});
+ let mn=1e9,mx=-1e9,nl2=0,nr=0;const lb={};Object.values(L).forEach(q=>{mn=Math.min(mn,q.x);mx=Math.max(mx,q.x+q.w);lb[q.lay]=Math.max(lb[q.lay]??-1e9,q.y+q.h)});
+ v.forEach(t=>{const a=t[1],b=t[2],lo=Math.max(a.x,b.x)+10,hi=Math.min(a.x+a.w,b.x+b.w)-10;t.sx=hi>lo&&b.lay-a.lay<2?(lo+hi)/2:null});
+ v.forEach(t=>{if(t.sx==null)return;const clash=outs[t[0].a].some(u=>u!==t&&Math.abs((u.sx??u.ax)-t.sx)<14)||ins[t[0].b].some(u=>u!==t&&Math.abs((u.sx??u.bx)-t.sx)<14);if(!clash)t.ax=t.bx=t.sx});
+ v.sort((p,q)=>p[2].y-q[2].y).forEach((t,k)=>{const[r,a,b]=t,y1=a.y+a.h,y2=b.y,my=y2-24-(k%5)*9,S0='fill="none" stroke="#222" stroke-width="1.5"';
+  if(Object.values(L).some(q=>q!==a&&q!==b&&q.x-6<t.ax&&t.ax<q.x+q.w+6&&q.y<my&&q.y+q.h>y1)){const left=(t.ax+t.bx)/2<(mn+mx)/2,cxn=left?mn-20-(nl2++)*14:mx+20+(nr++)*14,ya=lb[a.lay]+18+(k%4)*8,yc=y2-24-(k%5)*9;o+=`<path d="M${t.ax} ${y1}V${ya}H${cxn}V${yc}H${t.bx}V${y2}" ${S0}/>`}else o+=`<path d="M${t.ax} ${y1}V${my}H${t.bx}V${y2}" ${S0}/>`;
+  if(r.t=="1M")o+=`<path d="M${t.bx} ${y2-16}L${t.bx-9} ${y2}M${t.bx} ${y2-16}L${t.bx+9} ${y2}" ${S0}/>`});
+ return o}
+
+function diagram(){const D=$("#dg");if(!S.ents.length){D.innerHTML=`<div class="empty">Your diagram will appear here. Add an entity to begin.</div>`;return}
+ const L=layout2(),T='font-family="Arial" font-size="13" fill="#111"';let o="",x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ o+=routes(L);
+ Object.values(L).forEach(b=>{const{x,y,w,h,c1,np,rows,lab,e}=b;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+w);y1=Math.max(y1,y+h);
+  o+=`<g class="ent" data-id="${e.id}" style="cursor:move"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#222" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${w}" height="${HH}" fill="${hc(e)}" stroke="#222" stroke-width="1.5"/><text x="${x+w/2}" y="${y+20}" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#111">${esc(e.name)}</text>`;
+  if(rows.length)o+=`<line x1="${x+c1}" y1="${y+HH}" x2="${x+c1}" y2="${y+h}" stroke="#222"/>`;
+  if(np>0&&np<rows.length)o+=`<line x1="${x}" y1="${y+HH+np*RH}" x2="${x+w}" y2="${y+HH+np*RH}" stroke="#222"/>`;
+  rows.forEach((a,i)=>{const ty=y+HH+i*RH+17;o+=`<text x="${x+8}" y="${ty}" ${T}>${lab(a)}</text><text x="${x+c1+10}" y="${ty}" ${T}>${esc(a.name)}</text>`});o+="</g>"});
+ const vb=frozen||[x0-60,y0-24,x1-x0+120,y1-y0+48];
+ D.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(" ")}" width="${Math.ceil(vb[2])}" role="img" aria-label="Entity relationship diagram">${th(o)}</svg>`}
+
+$("#dg").addEventListener("pointerdown",ev=>{const g=ev.target.closest(".ent");if(!g)return;const svg=$("#dg svg"),e=E(g.dataset.id);
+ frozen=svg.getAttribute("viewBox").split(" ").map(Number);const p=pt(svg,ev);drag={e,px:p.x,py:p.y,dx:e.dx||0,dy:e.dy||0};ev.preventDefault()});
+function pt(svg,ev){const q=svg.createSVGPoint();q.x=ev.clientX;q.y=ev.clientY;return q.matrixTransform(svg.getScreenCTM().inverse())}
+window.addEventListener("pointermove",ev=>{if(!drag)return;const p=pt($("#dg svg"),ev);drag.e.dx=drag.dx+p.x-drag.px;drag.e.dy=drag.dy+p.y-drag.py;diagram()});
+window.addEventListener("pointerup",()=>{if(!drag)return;drag=null;frozen=null;diagram();save()});
+const TH={grey:{},dark:{fill:"#1f252d",head:"#2f3844",line:"#aab4c2",text:"#e6ebf2"},neon:{fill:"#0b0b18",head:"#17172e",line:"#00ffd5",text:"#eafffb"},synth:{fill:"#22103d",head:"#3d1a6e",line:"#ff3cac",text:"#ffe9fb"},matrix:{fill:"#031a0d",head:"#0a3a1c",line:"#2cff7a",text:"#b6ffcf"},blueprint:{fill:"#0c3a66",head:"#14518f",line:"#cfe8ff",text:"#ffffff"},bubble:{fill:"#ffffff",head:"#ffd1e6",line:"#7a2a5a",text:"#3a1c2e"},rainbow:{fill:"#fff",head:"#dcdcdc",line:"#222",text:"#111"}};
+const PAL=["#ffb3ba","#ffdfba","#fff3a8","#baffc9","#a8e6ff","#bac8ff","#d9baff","#ffbaf0","#c9e4b2","#f5c9a0"];
+const ec=e=>PAL[S.ents.indexOf(e)%PAL.length],hc=e=>theme=="rainbow"?ec(e):"#dcdcdc",cs=e=>theme=="rainbow"?`border-left:8px solid ${ec(e)};background:linear-gradient(90deg,${ec(e)}55,transparent 70%),#fff`:"";
+let theme="grey";try{theme=localStorage.getItem("scsa-theme")||"grey"}catch(e){}
+if(!TH[theme])theme="grey";
+function th(s){const t=TH[theme];if(!t||!t.line)return s;return s.replaceAll("#dcdcdc",t.head).replaceAll("#222",t.line).replaceAll("#111",t.text).replaceAll('fill="#fff"',`fill="${t.fill}"`)}
+function setTheme(n){theme=n;try{localStorage.setItem("scsa-theme",n)}catch(e){}const r=document.documentElement;if(n=="grey")r.removeAttribute("data-skin");else r.setAttribute("data-skin",n);$("#thsel").value=n;$("#thn").hidden=n=="grey";render()}
+$("#thsel").addEventListener("change",e=>setTheme(e.target.value));
+setTheme(theme);
+render();
+</script></body></html>
